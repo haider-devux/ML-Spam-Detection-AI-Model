@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GuardianAI | Phishing Detector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-100 min-h-screen font-sans">
+    <div class="max-w-4xl mx-auto py-12 px-4">
+        
+        <div class="text-center mb-10">
+            <div class="inline-block p-3 bg-indigo-600 rounded-2xl mb-4 shadow-lg shadow-indigo-200">
+                <i class="fas fa-shield-halved text-3xl text-white"></i>
+            </div>
+            <h1 class="text-4xl font-extrabold text-slate-800 tracking-tight">Guardian<span class="text-indigo-600">AI</span></h1>
+            <p class="text-slate-500 mt-2 text-lg">Real-time email threat analysis engine</p>
+        </div>
+
+        <div class="glass-card rounded-3xl shadow-2xl p-8 mb-8">
+            <div class="flex justify-between items-center mb-4">
+                <label class="text-sm font-bold text-slate-700 uppercase tracking-wider">Email Content</label>
+                <button onclick="clearAll()" class="text-slate-400 hover:text-red-500 text-sm transition-colors">
+                    <i class="fas fa-trash-can mr-1"></i> Clear
+                </button>
+            </div>
+            
+            <textarea id="emailInput" rows="10" 
+                class="w-full p-5 border-2 border-slate-100 rounded-2xl focus:ring-4 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all resize-none mb-6 text-slate-700 leading-relaxed"
+                placeholder="Paste the suspicious email text here to check for phishing markers..."></textarea>
+            
+            <button onclick="analyzeEmail()" id="btnAction"
+                class="predict-btn w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-5 rounded-2xl flex items-center justify-center text-lg">
+                <span id="btnText">Analyze Now</span>
+                <i class="fas fa-arrow-right ml-3" id="btnIcon"></i>
+            </button>
+        </div>
+
+        <div id="resultCard" class="hidden">
+            <div id="statusBox" class="rounded-3xl p-8 flex flex-col md:flex-row items-center gap-6 border-b-8">
+                <div id="resultIconCircle" class="w-20 h-20 rounded-full flex items-center justify-center text-3xl shadow-inner">
+                    </div>
+                <div class="text-center md:text-left flex-grow">
+                    <h3 id="resultTitle" class="text-3xl font-black mb-1"></h3>
+                    <p id="resultMeta" class="text-slate-600 font-medium"></p>
+                </div>
+                <div class="bg-white/50 px-6 py-3 rounded-2xl text-center">
+                    <div class="text-xs font-bold text-slate-400 uppercase">Confidence</div>
+                    <div id="confidenceScore" class="text-2xl font-black text-slate-800"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function clearAll() {
+            document.getElementById('emailInput').value = '';
+            document.getElementById('resultCard').classList.add('hidden');
+        }
+
+        async function analyzeEmail() {
+            const text = document.getElementById('emailInput').value;
+            const btnText = document.getElementById('btnText');
+            const btnIcon = document.getElementById('btnIcon');
+            const resultCard = document.getElementById('resultCard');
+
+            if (!text.trim()) return;
+
+            // Loading UI
+            btnText.innerText = "Scanning Deeply...";
+            btnIcon.className = "fas fa-circle-notch fa-spin ml-3";
+            resultCard.classList.add('hidden');
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text })
+                });
+                
+                const data = await response.json();
+                
+                // Update UI based on Result
+                const statusBox = document.getElementById('statusBox');
+                const iconCircle = document.getElementById('resultIconCircle');
+                const title = document.getElementById('resultTitle');
+
+                if (data.is_spam === 1) {
+                    statusBox.className = "glass-card rounded-3xl p-8 flex flex-col md:flex-row items-center gap-6 border-b-8 border-red-500 bg-red-50/50";
+                    iconCircle.className = "w-20 h-20 rounded-full flex items-center justify-center text-3xl bg-red-100 text-red-600 shadow-red-100";
+                    iconCircle.innerHTML = '<i class="fas fa-skull-crossbones"></i>';
+                    title.innerText = "Threat Detected";
+                    title.className = "text-3xl font-black mb-1 text-red-700";
+                } else {
+                    statusBox.className = "glass-card rounded-3xl p-8 flex flex-col md:flex-row items-center gap-6 border-b-8 border-emerald-500 bg-emerald-50/50";
+                    iconCircle.className = "w-20 h-20 rounded-full flex items-center justify-center text-3xl bg-emerald-100 text-emerald-600 shadow-emerald-100";
+                    iconCircle.innerHTML = '<i class="fas fa-check-shield"></i>';
+                    title.innerText = "Content is Safe";
+                    title.className = "text-3xl font-black mb-1 text-emerald-700";
+                }
+
+                document.getElementById('confidenceScore').innerText = data.confidence;
+                document.getElementById('resultMeta').innerText = `Analysis complete. Result: ${data.prediction}`;
+                resultCard.classList.remove('hidden');
+
+            } catch (err) {
+                alert("Server Connection Lost");
+            } finally {
+                btnText.innerText = "Analyze Now";
+                btnIcon.className = "fas fa-arrow-right ml-3";
+            }
+        }
+    </script>
+</body>
+</html>
